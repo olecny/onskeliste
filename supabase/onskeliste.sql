@@ -52,7 +52,9 @@ create table if not exists wish_purchases (
 );
 alter table wish_items add column if not exists image text;
 
-create unique index if not exists wish_purchases_one_per_item on wish_purchases (item_id) where item_id is not null;
+-- Several people may buy the same wish (it is only a hint to the others), but each person marks it once.
+drop index if exists wish_purchases_one_per_item;
+create unique index if not exists wish_purchases_one_per_buyer on wish_purchases (item_id, buyer_id) where item_id is not null;
 
 alter table wish_settings enable row level security;
 alter table wish_members enable row level security;
@@ -230,18 +232,19 @@ end $$;
 
 create or replace function wish_mark_bought(p_token uuid, p_item_id uuid) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare me uuid := wish__me(p_token); i wish_items; who text;
+declare me uuid := wish__me(p_token); i wish_items;
 begin
   select * into i from wish_items where id = p_item_id;
   if not found then raise exception 'Fant ikke ønsket.'; end if;
   if i.owner_id = me then raise exception 'Du kan ikke kjøpe fra din egen liste.'; end if;
   if i.removed_at is not null then raise exception 'Ønsket er fjernet fra lista.'; end if;
-  select b.name into who from wish_purchases p join wish_members b on b.id = p.buyer_id where p.item_id = i.id;
-  if who is not null then raise exception 'Allerede kjøpt av %.', who; end if;
+  if exists (select 1 from wish_purchases where item_id = i.id and buyer_id = me) then
+    raise exception 'Du har allerede markert denne som kjøpt.';
+  end if;
   insert into wish_purchases (recipient_id, buyer_id, item_id) values (i.owner_id, me, i.id);
   return jsonb_build_object('ok', true);
 exception when unique_violation then
-  raise exception 'Noen kjøpte den akkurat nå. Last inn på nytt.';
+  raise exception 'Du har allerede markert denne som kjøpt.';
 end $$;
 
 create or replace function wish_add_gift(p_token uuid, p_recipient_id uuid, p_title text, p_note text) returns jsonb

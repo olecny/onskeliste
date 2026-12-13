@@ -341,22 +341,28 @@
     const name = nameOf(pid);
     const items = state.items.filter((i) => i.owner_id === pid);
     const purchases = state.purchases.filter((p) => p.recipient_id === pid);
-    const byItem = new Map(purchases.filter((p) => p.item_id).map((p) => [p.item_id, p]));
+    const byItem = new Map();
+    purchases.filter((p) => p.item_id).forEach((p) => byItem.set(p.item_id, [...(byItem.get(p.item_id) || []), p]));
     const extras = purchases.filter((p) => !p.item_id);
     const active = items.filter((i) => !i.removed_at);
     const boughtCount = active.filter((i) => byItem.has(i.id)).length;
 
     const row = (i) => {
-      const p = byItem.get(i.id);
-      const mine = p && p.buyer_id === state.me.id;
+      const ps = byItem.get(i.id) || [];
+      const mine = ps.find((p) => p.buyer_id === state.me.id);
+      const others = ps.filter((p) => p !== mine).map((p) => esc(p.buyer_name));
       const tags = [];
       if (i.removed_at) tags.push(`<span class="tag warn">${esc(name)} har fjernet denne fra lista</span>`);
-      if (p && new Date(i.updated_at) > new Date(p.created_at)) tags.push(`<span class="tag warn">Endret av ${esc(name)} etter at den ble kjøpt</span>`);
+      if (ps.length && new Date(i.updated_at) > new Date(ps[0].created_at)) tags.push(`<span class="tag warn">Endret av ${esc(name)} etter at den ble kjøpt</span>`);
+      // Several people may buy the same thing: it is only a hint, never a lock.
+      const who = [mine ? 'deg' : null, ...others].filter(Boolean);
+      const status = who.length ? `<span class="tag ok">✓ Kjøpt av ${who.join(' og ')}</span>` : '';
       let acts;
-      if (!p) acts = `<button class="btn small" data-buy="${i.id}">Jeg kjøper denne</button>`;
-      else if (mine) acts = `<span class="tag ok">✓ Du har kjøpt denne</span><button class="btn ghost small" data-unbuy="${p.id}">Angre</button>`;
-      else acts = `<span class="tag ok">✓ Kjøpt av ${esc(p.buyer_name)}</span>`;
-      return `<div class="item ${p ? 'bought' : ''} ${i.removed_at ? 'removed' : ''}">
+      if (mine) acts = `${status}<button class="btn ghost small" data-unbuy="${mine.id}">Angre</button>`;
+      else if (i.removed_at) acts = status;
+      else if (ps.length) acts = `${status}<button class="btn ghost small" data-buy="${i.id}">Jeg kjøper også</button>`;
+      else acts = `<button class="btn small" data-buy="${i.id}">Jeg kjøper denne</button>`;
+      return `<div class="item ${ps.length ? 'bought' : ''} ${i.removed_at ? 'removed' : ''}">
         ${thumb(i)}<div class="body">${itemBody(i)}${tags.length ? `<div>${tags.join('')}</div>` : ''}</div>
         <div class="acts">${acts}</div></div>`;
     };
