@@ -158,7 +158,8 @@
   async function rpc(fn, args = {}) {
     const res = await fetch(`${CFG.url.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: CFG.anonKey, Authorization: `Bearer ${CFG.anonKey}` },
+      // New sb_publishable_ keys go only in apikey; legacy anon JWTs also as Bearer.
+      headers: { 'Content-Type': 'application/json', apikey: CFG.anonKey, ...(CFG.anonKey.startsWith('eyJ') ? { Authorization: `Bearer ${CFG.anonKey}` } : {}) },
       body: JSON.stringify(args),
     });
     let data = null;
