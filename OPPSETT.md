@@ -1,7 +1,7 @@
 # Ønskelista: oppsett
 
 > **Ferdig satt opp 13.12.2026:** Supabase-prosjekt `onskeliste` (org «olecny's Org», Free, eu-west-1),
-> SQL kjørt, familiekode `pepperkake-26`, `config.js` koblet til. Stegene under er bare til referanse.
+> SQL kjørt, familiekode satt (står ikke her, repoet er offentlig), `config.js` koblet til. Stegene under er bare til referanse.
 
 Siden ligger på GitHub Pages: **https://olecny.github.io/onskeliste/**
 Dataene (ønsker, kjøp, passord) ligger i en gratis Supabase-database. Til den er koblet til, viser siden
